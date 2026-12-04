@@ -54,28 +54,37 @@ function showRooms(rooms) {
   roomsBox.innerHTML = "";
   for (const state of rooms) {
     const section = document.createElement("div");
+    section.className = "col-md-4";
+    const card = document.createElement("div");
+    card.className = "card card-body h-100";
+    section.append(card);
+
     const title = document.createElement("h3");
+    title.className = "h5";
     title.textContent = state.room;
-    section.append(title);
+    card.append(title);
 
     if (state.poll) {
       const question = document.createElement("p");
       question.textContent = `${state.poll.question} (${state.poll.open ? "ouvert" : "clos"})`;
-      section.append(question);
+      card.append(question);
 
       const list = document.createElement("ul");
+      list.className = "list-group mb-3";
       for (const [choice, count] of Object.entries(state.results)) {
         const li = document.createElement("li");
+        li.className = "list-group-item";
         li.textContent = `${choice} : ${count}`;
         list.append(li);
       }
-      section.append(list);
+      card.append(list);
 
       if (state.poll.open) {
         const button = document.createElement("button");
+        button.className = "btn btn-danger btn-sm align-self-start";
         button.textContent = "Clore le sondage";
         button.onclick = () => closePoll(state.room);
-        section.append(button);
+        card.append(button);
       }
     }
 

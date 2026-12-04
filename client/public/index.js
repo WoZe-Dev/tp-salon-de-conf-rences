@@ -57,6 +57,7 @@ function connect() {
     roomsBox.innerHTML = "";
     for (const room of rooms) {
       const button = document.createElement("button");
+      button.className = "btn btn-outline-primary me-2 mb-2";
       button.textContent = room;
       button.onclick = () => joinRoom(room);
       roomsBox.append(button);
@@ -72,6 +73,7 @@ function connect() {
     membersList.innerHTML = "";
     for (const member of members) {
       const li = document.createElement("li");
+      li.className = "list-group-item";
       li.textContent = member;
       membersList.append(li);
     }
@@ -105,6 +107,7 @@ function showPoll(state) {
   choicesBox.innerHTML = "";
   for (const choice of currentPoll.choices) {
     const button = document.createElement("button");
+    button.className = "btn btn-primary me-2";
     button.textContent = choice;
     button.onclick = () => vote(choice);
     choicesBox.append(button);
@@ -128,6 +131,7 @@ function showResults(results) {
   resultsList.innerHTML = "";
   for (const [choice, count] of Object.entries(results)) {
     const li = document.createElement("li");
+    li.className = "list-group-item";
     li.textContent = `${choice} : ${count}`;
     resultsList.append(li);
   }
