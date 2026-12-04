@@ -95,10 +95,11 @@ io.on("connection", (socket) => {
     participant.room = room;
     socket.join(room);
     io.to(room).emit("room:members", membersOf(room));
-    socket.emit("room:state", roomState(room));
+    socket.emit("room:state", { ...roomState(room), myChoice: choiceOf(lastPollOf(room), pseudo) });
   }
 
   socket.emit("rooms", rooms);
+  if (participant.room) enterRoom(participant.room);
 
   socket.on("room:join", (room: string, ack: (reply: Reply) => void) => {
     if (!rooms.includes(room)) return ack({ ok: false, error: "Salle inconnue" });
@@ -129,7 +130,7 @@ io.on("connection", (socket) => {
 
   socket.on("disconnect", () => {
     online.delete(pseudo);
-    leaveRoom();
+    if (participant.room) io.to(participant.room).emit("room:members", membersOf(participant.room));
   });
 });
 

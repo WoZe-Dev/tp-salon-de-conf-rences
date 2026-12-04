@@ -18,6 +18,7 @@ const resultsList = document.querySelector("#results");
 
 let socket = null;
 let pseudo = "";
+let wasConnected = false;
 let currentPoll = null;
 let myChoice = null;
 
@@ -40,13 +41,19 @@ function connect() {
   socket = io(SERVER_URL, { auth: { pseudo } });
 
   socket.on("connect", () => {
+    wasConnected = true;
     loginForm.hidden = true;
     appBox.hidden = false;
     statusText.textContent = `Connecté : ${pseudo}`;
   });
 
   socket.on("connect_error", (err) => {
-    loginError.textContent = err.message;
+    if (!wasConnected) {
+      loginError.textContent = err.message;
+      return;
+    }
+    statusText.textContent = "Reconnexion...";
+    if (err.message === "Pseudo déjà pris") setTimeout(connect, 2000);
   });
 
   socket.on("disconnect", () => {
@@ -66,6 +73,7 @@ function connect() {
 
   socket.on("room:state", (state) => {
     currentRoom.textContent = state.room;
+    myChoice = state.myChoice;
     showPoll(state);
   });
 
