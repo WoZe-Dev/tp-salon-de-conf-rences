@@ -1,6 +1,6 @@
 import express from "express";
 import { Server } from "socket.io";
-import { Participant, Poll } from "./types";
+import { Participant, Poll, Vote } from "./types";
 
 type Reply = { ok: boolean; error?: string };
 
@@ -17,6 +17,7 @@ const rooms = ["Salle 1", "Salle 2", "Salle 3"];
 const participants = new Map<string, Participant>();
 const online = new Map<string, string>();
 const polls: Poll[] = [];
+const votes: Vote[] = [];
 let nextPollId = 1;
 
 function membersOf(room: string): string[] {
@@ -29,9 +30,17 @@ function lastPollOf(room: string): Poll | null {
   return [...polls].reverse().find((poll) => poll.room === room) ?? null;
 }
 
+function choiceOf(poll: Poll | null, pseudo: string): string | null {
+  if (!poll) return null;
+  return votes.find((vote) => vote.pollId === poll.id && vote.pseudo === pseudo)?.choice ?? null;
+}
+
 function resultsOf(poll: Poll): Record<string, number> {
   const results: Record<string, number> = {};
   for (const choice of poll.choices) results[choice] = 0;
+  for (const vote of votes) {
+    if (vote.pollId === poll.id) results[vote.choice]++;
+  }
   return results;
 }
 
@@ -101,6 +110,21 @@ io.on("connection", (socket) => {
   socket.on("room:leave", (ack: (reply: Reply) => void) => {
     leaveRoom();
     ack({ ok: true });
+  });
+
+  socket.on("vote", ({ pollId, choice }: { pollId: number; choice: string }, ack: (reply: Reply) => void) => {
+    const poll = polls.find((p) => p.id === pollId);
+    if (!poll) return ack({ ok: false, error: "Sondage introuvable" });
+    if (!poll.open) return ack({ ok: false, error: "Sondage clos" });
+    if (participant.room !== poll.room) {
+      return ack({ ok: false, error: "Vous n'êtes pas dans la salle de ce sondage" });
+    }
+    if (!poll.choices.includes(choice)) return ack({ ok: false, error: "Choix inconnu" });
+    if (choiceOf(poll, pseudo) !== null) return ack({ ok: false, error: "Vote déjà fait" });
+    votes.push({ pollId: poll.id, pseudo, choice });
+    ack({ ok: true });
+    io.to(poll.room).emit("results", { pollId: poll.id, results: resultsOf(poll) });
+    sendAdminState();
   });
 
   socket.on("disconnect", () => {

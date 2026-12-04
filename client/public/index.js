@@ -12,11 +12,14 @@ const currentRoom = document.querySelector("#current-room");
 const membersList = document.querySelector("#members");
 const pollBox = document.querySelector("#poll");
 const questionTitle = document.querySelector("#question");
+const choicesBox = document.querySelector("#choices");
+const voteInfo = document.querySelector("#vote-info");
 const resultsList = document.querySelector("#results");
 
 let socket = null;
 let pseudo = "";
 let currentPoll = null;
+let myChoice = null;
 
 loginForm.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -74,9 +77,16 @@ function connect() {
     }
   });
 
-  socket.on("poll:opened", showPoll);
+  socket.on("poll:opened", (state) => {
+    myChoice = null;
+    showPoll(state);
+  });
 
   socket.on("poll:closed", showPoll);
+
+  socket.on("results", ({ pollId, results }) => {
+    if (currentPoll && currentPoll.id === pollId) showResults(results);
+  });
 }
 
 function joinRoom(room) {
@@ -92,7 +102,26 @@ function showPoll(state) {
   questionTitle.textContent = currentPoll.open
     ? currentPoll.question
     : `${currentPoll.question} (sondage clos, résultats finaux)`;
+  choicesBox.innerHTML = "";
+  for (const choice of currentPoll.choices) {
+    const button = document.createElement("button");
+    button.textContent = choice;
+    button.onclick = () => vote(choice);
+    choicesBox.append(button);
+  }
+  voteInfo.textContent = myChoice ? `Vous avez voté : ${myChoice}` : "";
   showResults(state.results);
+}
+
+function vote(choice) {
+  socket.emit("vote", { pollId: currentPoll.id, choice }, (reply) => {
+    if (reply.ok) {
+      myChoice = choice;
+      voteInfo.textContent = `Vote accepté : ${choice}`;
+    } else {
+      voteInfo.textContent = `Vote refusé : ${reply.error}`;
+    }
+  });
 }
 
 function showResults(results) {
