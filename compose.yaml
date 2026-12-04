@@ -1,0 +1,16 @@
+name: salon-sondages
+
+services:
+  server:
+    build: ./server
+    ports:
+      - "3001:3001"
+    environment:
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-animateur-secret}
+
+  client:
+    build: ./client
+    ports:
+      - "3000:3000"
+    depends_on:
+      - server
