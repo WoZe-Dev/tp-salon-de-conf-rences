@@ -7,7 +7,16 @@
   </head>
   <body>
     <h1>Sondages en direct</h1>
-    <p id="status">Connexion...</p>
+
+    <form id="login">
+      <input id="pseudo" placeholder="Votre pseudo" />
+      <button>Se connecter</button>
+      <p id="login-error"></p>
+    </form>
+
+    <div id="app" hidden>
+      <p id="status"></p>
+    </div>
 
     <script src="http://localhost:3001/socket.io/socket.io.js"></script>
     <script src="index.js"></script>
