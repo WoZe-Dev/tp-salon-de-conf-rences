@@ -18,6 +18,8 @@ const participants = new Map<string, Participant>();
 const online = new Map<string, string>();
 const polls: Poll[] = [];
 const votes: Vote[] = [];
+const deadlines = new Map<number, number>();
+const timers = new Map<number, NodeJS.Timeout>();
 let nextPollId = 1;
 
 function membersOf(room: string): string[] {
@@ -50,6 +52,7 @@ function roomState(room: string) {
     room,
     poll,
     results: poll ? resultsOf(poll) : {},
+    endsAt: poll ? deadlines.get(poll.id) ?? null : null,
   };
 }
 
@@ -62,6 +65,9 @@ function sendAdminState() {
 
 function closePoll(poll: Poll) {
   poll.open = false;
+  clearTimeout(timers.get(poll.id));
+  timers.delete(poll.id);
+  deadlines.delete(poll.id);
   io.to(poll.room).emit("poll:closed", roomState(poll.room));
   sendAdminState();
 }
@@ -147,7 +153,10 @@ admin.on("connection", (socket) => {
 
   socket.on(
     "poll:open",
-    ({ room, question, choices }: { room: string; question: string; choices: string[] }, ack: (reply: Reply) => void) => {
+    (
+      { room, question, choices, duration }: { room: string; question: string; choices: string[]; duration: number },
+      ack: (reply: Reply) => void
+    ) => {
       if (!rooms.includes(room)) return ack({ ok: false, error: "Salle inconnue" });
       if (typeof question !== "string" || question.trim() === "") {
         return ack({ ok: false, error: "La question est vide" });
@@ -161,11 +170,18 @@ admin.on("connection", (socket) => {
       if (new Set(choices).size !== choices.length) {
         return ack({ ok: false, error: "Deux choix sont identiques" });
       }
+      if (duration && (!Number.isInteger(duration) || duration < 1)) {
+        return ack({ ok: false, error: "La durée doit être un nombre entier de secondes" });
+      }
       if (polls.some((poll) => poll.room === room && poll.open)) {
         return ack({ ok: false, error: "Un sondage est déjà ouvert dans cette salle" });
       }
       const poll: Poll = { id: nextPollId++, room, question: question.trim(), choices, open: true };
       polls.push(poll);
+      if (duration) {
+        deadlines.set(poll.id, Date.now() + duration * 1000);
+        timers.set(poll.id, setTimeout(() => closePoll(poll), duration * 1000));
+      }
       io.to(room).emit("poll:opened", roomState(room));
       ack({ ok: true });
       sendAdminState();

@@ -7,6 +7,7 @@ const appBox = document.querySelector("#app");
 const openForm = document.querySelector("#open-form");
 const pollRoom = document.querySelector("#poll-room");
 const questionInput = document.querySelector("#question");
+const durationInput = document.querySelector("#duration");
 const pollInfo = document.querySelector("#poll-info");
 const roomsBox = document.querySelector("#rooms");
 
@@ -34,7 +35,12 @@ openForm.addEventListener("submit", (e) => {
   const choices = [...document.querySelectorAll(".choice")]
     .map((input) => input.value.trim())
     .filter((choice) => choice !== "");
-  const poll = { room: pollRoom.value, question: questionInput.value, choices };
+  const poll = {
+    room: pollRoom.value,
+    question: questionInput.value,
+    choices,
+    duration: Number(durationInput.value),
+  };
   admin.emit("poll:open", poll, (reply) => {
     pollInfo.textContent = reply.ok ? `Sondage ouvert dans ${poll.room}` : `Refusé : ${reply.error}`;
   });

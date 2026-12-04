@@ -12,6 +12,7 @@ const currentRoom = document.querySelector("#current-room");
 const membersList = document.querySelector("#members");
 const pollBox = document.querySelector("#poll");
 const questionTitle = document.querySelector("#question");
+const timerText = document.querySelector("#timer");
 const choicesBox = document.querySelector("#choices");
 const voteInfo = document.querySelector("#vote-info");
 const resultsList = document.querySelector("#results");
@@ -21,6 +22,7 @@ let pseudo = "";
 let wasConnected = false;
 let currentPoll = null;
 let myChoice = null;
+let countdown = null;
 
 loginForm.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -107,6 +109,8 @@ function joinRoom(room) {
 
 function showPoll(state) {
   currentPoll = state.poll;
+  clearInterval(countdown);
+  timerText.textContent = "";
   pollBox.hidden = !currentPoll;
   if (!currentPoll) return;
   questionTitle.textContent = currentPoll.open
@@ -122,6 +126,15 @@ function showPoll(state) {
   }
   voteInfo.textContent = myChoice ? `Vous avez voté : ${myChoice}` : "";
   showResults(state.results);
+  if (state.endsAt) {
+    showTimer(state.endsAt);
+    countdown = setInterval(() => showTimer(state.endsAt), 1000);
+  }
+}
+
+function showTimer(endsAt) {
+  const seconds = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
+  timerText.textContent = `Temps restant : ${seconds} s`;
 }
 
 function vote(choice) {
