@@ -1,6 +1,6 @@
 import express from "express";
 import { Server } from "socket.io";
-import { Participant } from "./types";
+import { Participant, Poll } from "./types";
 
 type Reply = { ok: boolean; error?: string };
 
@@ -16,6 +16,8 @@ const admin = io.of("/admin");
 const rooms = ["Salle 1", "Salle 2", "Salle 3"];
 const participants = new Map<string, Participant>();
 const online = new Map<string, string>();
+const polls: Poll[] = [];
+let nextPollId = 1;
 
 function membersOf(room: string): string[] {
   return [...participants.values()]
@@ -23,11 +25,36 @@ function membersOf(room: string): string[] {
     .map((participant) => participant.pseudo);
 }
 
+function lastPollOf(room: string): Poll | null {
+  return [...polls].reverse().find((poll) => poll.room === room) ?? null;
+}
+
+function resultsOf(poll: Poll): Record<string, number> {
+  const results: Record<string, number> = {};
+  for (const choice of poll.choices) results[choice] = 0;
+  return results;
+}
+
+function roomState(room: string) {
+  const poll = lastPollOf(room);
+  return {
+    room,
+    poll,
+    results: poll ? resultsOf(poll) : {},
+  };
+}
+
 function sendAdminState() {
   admin.emit(
     "rooms:state",
-    rooms.map((room) => ({ room }))
+    rooms.map((room) => roomState(room))
   );
+}
+
+function closePoll(poll: Poll) {
+  poll.open = false;
+  io.to(poll.room).emit("poll:closed", roomState(poll.room));
+  sendAdminState();
 }
 
 io.use((socket, next) => {
@@ -59,7 +86,7 @@ io.on("connection", (socket) => {
     participant.room = room;
     socket.join(room);
     io.to(room).emit("room:members", membersOf(room));
-    socket.emit("room:state", { room });
+    socket.emit("room:state", roomState(room));
   }
 
   socket.emit("rooms", rooms);
@@ -90,6 +117,40 @@ admin.use((socket, next) => {
   next();
 });
 
-admin.on("connection", () => {
+admin.on("connection", (socket) => {
   sendAdminState();
+
+  socket.on(
+    "poll:open",
+    ({ room, question, choices }: { room: string; question: string; choices: string[] }, ack: (reply: Reply) => void) => {
+      if (!rooms.includes(room)) return ack({ ok: false, error: "Salle inconnue" });
+      if (typeof question !== "string" || question.trim() === "") {
+        return ack({ ok: false, error: "La question est vide" });
+      }
+      if (!Array.isArray(choices) || choices.length < 2 || choices.length > 4) {
+        return ack({ ok: false, error: "Il faut entre 2 et 4 choix" });
+      }
+      if (choices.some((choice) => typeof choice !== "string" || choice.trim() === "")) {
+        return ack({ ok: false, error: "Un choix est vide" });
+      }
+      if (new Set(choices).size !== choices.length) {
+        return ack({ ok: false, error: "Deux choix sont identiques" });
+      }
+      if (polls.some((poll) => poll.room === room && poll.open)) {
+        return ack({ ok: false, error: "Un sondage est déjà ouvert dans cette salle" });
+      }
+      const poll: Poll = { id: nextPollId++, room, question: question.trim(), choices, open: true };
+      polls.push(poll);
+      io.to(room).emit("poll:opened", roomState(room));
+      ack({ ok: true });
+      sendAdminState();
+    }
+  );
+
+  socket.on("poll:close", (room: string, ack: (reply: Reply) => void) => {
+    const poll = polls.find((p) => p.room === room && p.open);
+    if (!poll) return ack({ ok: false, error: "Aucun sondage ouvert dans cette salle" });
+    closePoll(poll);
+    ack({ ok: true });
+  });
 });
