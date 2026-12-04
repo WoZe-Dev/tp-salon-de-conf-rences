@@ -11,6 +11,7 @@ const server = app.listen(PORT, () => console.log(`http://localhost:${PORT}`));
 const io = new Server(server, {
   cors: { origin: "*" },
 });
+const admin = io.of("/admin");
 
 const rooms = ["Salle 1", "Salle 2", "Salle 3"];
 const participants = new Map<string, Participant>();
@@ -20,6 +21,13 @@ function membersOf(room: string): string[] {
   return [...participants.values()]
     .filter((participant) => participant.room === room && online.has(participant.pseudo))
     .map((participant) => participant.pseudo);
+}
+
+function sendAdminState() {
+  admin.emit(
+    "rooms:state",
+    rooms.map((room) => ({ room }))
+  );
 }
 
 io.use((socket, next) => {
@@ -72,4 +80,16 @@ io.on("connection", (socket) => {
     online.delete(pseudo);
     leaveRoom();
   });
+});
+
+admin.use((socket, next) => {
+  const token: unknown = socket.handshake.auth.token;
+  if (!token || token !== process.env.ADMIN_TOKEN) {
+    return next(new Error("Token animateur invalide"));
+  }
+  next();
+});
+
+admin.on("connection", () => {
+  sendAdminState();
 });

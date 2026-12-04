@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Espace animateur</title>
+  </head>
+  <body>
+    <h1>Espace animateur</h1>
+
+    <form id="login">
+      <input id="token" type="password" placeholder="Token animateur" />
+      <button>Entrer</button>
+      <p id="login-error"></p>
+    </form>
+
+    <div id="app" hidden>
+      <h2>Salles</h2>
+      <div id="rooms"></div>
+    </div>
+
+    <script src="http://localhost:3001/socket.io/socket.io.js"></script>
+    <script src="animateur.js"></script>
+  </body>
+</html>
